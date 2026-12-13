@@ -1,0 +1,80 @@
+{
+  "month": "2024-02",
+  "engine": "polars",
+  "status": "ok",
+  "source_sha256": "c76c43c18c6c6664080dd920baab4928988d5786a6b65980792ca7cd796f9f20",
+  "rows_in": 3007526,
+  "rows_silver": 2902157,
+  "rows_quarantined": 105369,
+  "reconciles": true,
+  "quarantine_rate": 0.035035,
+  "rules": [
+    {
+      "code": "NULL_REQUIRED_FIELD",
+      "description": "pickup, dropoff, distance, fare or total is null",
+      "rows_failing": 0,
+      "rows_first_reason": 0
+    },
+    {
+      "code": "PICKUP_OUT_OF_PERIOD",
+      "description": "pickup timestamp outside the partition period (file month)",
+      "rows_failing": 15,
+      "rows_first_reason": 15
+    },
+    {
+      "code": "DROPOFF_BEFORE_PICKUP",
+      "description": "dropoff earlier than pickup",
+      "rows_failing": 7,
+      "rows_first_reason": 7
+    },
+    {
+      "code": "DURATION_TOO_LONG",
+      "description": "trip longer than 24 hours",
+      "rows_failing": 12,
+      "rows_first_reason": 12
+    },
+    {
+      "code": "NEGATIVE_AMOUNT",
+      "description": "fare_amount or total_amount below zero",
+      "rows_failing": 40734,
+      "rows_first_reason": 40733
+    },
+    {
+      "code": "FARE_OUTLIER",
+      "description": "fare_amount above 1000 or total_amount above 1500",
+      "rows_failing": 1,
+      "rows_first_reason": 1
+    },
+    {
+      "code": "DISTANCE_INVALID",
+      "description": "trip_distance below 0 or above 200 miles",
+      "rows_failing": 44,
+      "rows_first_reason": 44
+    },
+    {
+      "code": "ZERO_DISTANCE_WITH_FARE",
+      "description": "trip_distance is 0 but fare_amount is above 0",
+      "rows_failing": 64554,
+      "rows_first_reason": 64553
+    },
+    {
+      "code": "ZONE_OUT_OF_RANGE",
+      "description": "pickup or dropoff zone null or not in the zone lookup",
+      "rows_failing": 0,
+      "rows_first_reason": 0
+    },
+    {
+      "code": "PASSENGER_OUTLIER",
+      "description": "passenger_count below 0 or above 8 (null and 0 are allowed)",
+      "rows_failing": 4,
+      "rows_first_reason": 3
+    },
+    {
+      "code": "DUPLICATE",
+      "description": "same vendor, timestamps, zones, distance and money as an earlier row",
+      "rows_failing": 1,
+      "rows_first_reason": 1
+    }
+  ],
+  "alerts": []
+}

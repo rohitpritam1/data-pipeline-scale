@@ -1,0 +1,35 @@
+{
+  "looked_up_on": "2026-12-13",
+  "note": "List (on-demand, pay-as-you-go) prices, US East (N. Virginia) / default region shown. No discounts, savings plans, spot or committed-use. Prices change; re-check before relying on them.",
+  "ec2_m8g_xlarge_usd_per_hour": {
+    "value": 0.17952, "spec": "4 vCPU, 16 GiB, Linux, on-demand",
+    "source": "https://aws.amazon.com/emr/pricing/ (table 'Amazon EMR on Amazon EC2', column 'Amazon EC2 On-Demand hourly rate', row m8g.xlarge, US East (N. Virginia))"
+  },
+  "emr_m8g_xlarge_uplift_usd_per_hour": {
+    "value": 0.04488,
+    "source": "https://aws.amazon.com/emr/pricing/ (same table, column 'Amazon EMR hourly rate', row m8g.xlarge). EMR is billed per second with a one-minute minimum (same page)."
+  },
+  "ec2_m6i_xlarge_usd_per_hour_crosscheck": {
+    "value": 0.192, "spec": "4 vCPU, 16 GiB",
+    "source": "AWS public price list feed used by https://aws.amazon.com/ec2/pricing/on-demand/ (saved as results/pricing/ec2_us-east-1_linux_ondemand.json)"
+  },
+  "ec2_r6i_xlarge_usd_per_hour_crosscheck": {"value": 0.252, "spec": "4 vCPU, 32 GiB", "source": "same feed"},
+  "ec2_m6i_4xlarge_usd_per_hour_crosscheck": {"value": 0.768, "spec": "16 vCPU, 64 GiB", "source": "same feed"},
+  "databricks_sql_serverless_usd_per_dbu": {
+    "value": 0.70, "note": "the page states the price includes cloud instance cost. The page's default plan and region selector was used; plan and cloud were not changed.",
+    "source": "https://www.databricks.com/product/pricing/databricks-sql (redirects to /product/pricing/databricks-lakehouse), read 2026-12-13"
+  },
+  "databricks_sql_serverless_dbu_per_hour": {
+    "2X-Small": 4, "X-Small": 6, "Small": 12,
+    "source": "https://learn.microsoft.com/en-us/azure/databricks/resources/pricing ('Serverless DBU consumption by SKU', SQL Serverless). This is the Azure Databricks docs page. The equivalent AWS page could not be read, so the same sizes are assumed to apply."
+  },
+  "databricks_jobs_compute_starting_usd_per_dbu": {"value": 0.15, "source": "https://www.databricks.com/product/pricing ('Data Engineering, starting at'). Not used in the estimates, listed for context."},
+  "bigquery_on_demand_usd_per_tib": {
+    "value": 6.25, "note": "first 1 TiB of query data processed per month is free; billed on bytes processed (uncompressed logical size of the columns read)",
+    "source": "https://cloud.google.com/bigquery/pricing (Queries on-demand row)"
+  },
+  "s3_standard_usd_per_gb_month": {
+    "value": 0.023, "note": "first 50 TB",
+    "source": "AWS public price list feed used by https://aws.amazon.com/s3/pricing/ (saved as results/pricing/s3.json), US East (N. Virginia)"
+  }
+}

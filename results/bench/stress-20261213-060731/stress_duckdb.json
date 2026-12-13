@@ -1,0 +1,13 @@
+{
+  "engine": "duckdb",
+  "months": 12,
+  "aborted": false,
+  "rows_in": 41169720,
+  "rows_silver": 39718166,
+  "rows_quarantine": 1451554,
+  "seconds": 47.949,
+  "peak_rss_mb": 3686.0,
+  "sampled_peak_rss_mb": 3684.7,
+  "io_read_mb": 22604.0,
+  "io_write_mb": 30619.8
+}

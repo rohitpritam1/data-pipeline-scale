@@ -1,0 +1,9 @@
+duckdb==2.0.1
+polars==2.2.0
+pyarrow==26.0.1
+matplotlib==3.11.2
+numpy==2.4.6
+psutil==7.2.2
+pytest==9.2.0
+requests==2.34.2
+truststore==0.10.5
