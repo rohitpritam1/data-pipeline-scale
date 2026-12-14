@@ -1,0 +1,86 @@
+{
+  "month": "2023-09",
+  "engine": "duckdb",
+  "status": "ok",
+  "schema": {
+    "file": "yellow_tripdata_2023-09.parquet",
+    "status": "ok",
+    "problems": [],
+    "warnings": []
+  },
+  "source_sha256": "091bf156bea5bb10bd217f5f12375f966f8789349af45d5ee4153e3e1e077a87",
+  "rows_in": 2846722,
+  "rows_silver": 2721593,
+  "rows_quarantined": 125129,
+  "reconciles": true,
+  "quarantine_rate": 0.043955,
+  "rules": [
+    {
+      "code": "NULL_REQUIRED_FIELD",
+      "description": "pickup, dropoff, distance, fare or total is null",
+      "rows_failing": 0,
+      "rows_first_reason": 0
+    },
+    {
+      "code": "PICKUP_OUT_OF_PERIOD",
+      "description": "pickup timestamp outside the partition period (file month)",
+      "rows_failing": 32,
+      "rows_first_reason": 32
+    },
+    {
+      "code": "DROPOFF_BEFORE_PICKUP",
+      "description": "dropoff earlier than pickup",
+      "rows_failing": 146,
+      "rows_first_reason": 146
+    },
+    {
+      "code": "DURATION_TOO_LONG",
+      "description": "trip longer than 24 hours",
+      "rows_failing": 16,
+      "rows_first_reason": 16
+    },
+    {
+      "code": "NEGATIVE_AMOUNT",
+      "description": "fare_amount or total_amount below zero",
+      "rows_failing": 29703,
+      "rows_first_reason": 29702
+    },
+    {
+      "code": "FARE_OUTLIER",
+      "description": "fare_amount above 1000 or total_amount above 1500",
+      "rows_failing": 5,
+      "rows_first_reason": 5
+    },
+    {
+      "code": "DISTANCE_INVALID",
+      "description": "trip_distance below 0 or above 200 miles",
+      "rows_failing": 94,
+      "rows_first_reason": 93
+    },
+    {
+      "code": "ZERO_DISTANCE_WITH_FARE",
+      "description": "trip_distance is 0 but fare_amount is above 0",
+      "rows_failing": 95143,
+      "rows_first_reason": 95131
+    },
+    {
+      "code": "ZONE_OUT_OF_RANGE",
+      "description": "pickup or dropoff zone null or not in the zone lookup",
+      "rows_failing": 0,
+      "rows_first_reason": 0
+    },
+    {
+      "code": "PASSENGER_OUTLIER",
+      "description": "passenger_count below 0 or above 8 (null and 0 are allowed)",
+      "rows_failing": 8,
+      "rows_first_reason": 4
+    },
+    {
+      "code": "DUPLICATE",
+      "description": "same vendor, timestamps, zones, distance and money as an earlier row",
+      "rows_failing": 0,
+      "rows_first_reason": 0
+    }
+  ],
+  "alerts": []
+}

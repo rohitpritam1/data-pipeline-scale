@@ -1,0 +1,8 @@
+{
+  "engine": "polars_lazy",
+  "aborted": true,
+  "returncode": 99,
+  "guard_mb": 4000,
+  "seconds_until_abort": 2.6,
+  "stdout_tail": "MEMORY GUARD: rss 4021 MB above limit 4000 MB, aborting\n"
+}

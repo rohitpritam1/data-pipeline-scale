@@ -1,6 +1,8 @@
 """DuckDB implementation of the three stages."""
 from __future__ import annotations
 
+import contextlib
+import functools
 from pathlib import Path
 
 import duckdb
@@ -23,12 +25,23 @@ def _con(tmp_dir: Path) -> duckdb.DuckDBPyConnection:
     return con
 
 
+def _closed(fn):
+    """Give the stage function its own connection and always close it, so a long multi-month run does not keep
+    one connection (and its buffer cache) alive per stage."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kw):
+        tmp_dir = args[-1]
+        with contextlib.closing(_con(tmp_dir)) as con:
+            return fn(con, *args, **kw)
+    return wrapper
+
+
 def _lst(paths: list[Path]) -> str:
     return "[" + ", ".join("'" + p.as_posix() + "'" for p in paths) + "]"
 
 
-def bronze(src: Path, mapping: dict[str, str | None], out: Path, tmp_dir: Path) -> dict:
-    con = _con(tmp_dir)
+@_closed
+def bronze(con, src: Path, mapping: dict[str, str | None], out: Path, tmp_dir: Path) -> dict:
     sel = ["file_row_number::BIGINT AS _row_id", f"'{src.name}' AS _source_file"]
     for canon in ["pickup_ts", "dropoff_ts", "store_and_fwd_flag"]:
         sel.append(f'"{mapping[canon]}" AS {canon}')
@@ -43,9 +56,9 @@ def bronze(src: Path, mapping: dict[str, str | None], out: Path, tmp_dir: Path) 
     return {"rows_out": rows}
 
 
-def silver(bronze_files: list[Path], period_start: str, period_end: str, zone_ids: list[int],
+@_closed
+def silver(con, bronze_files: list[Path], period_start: str, period_end: str, zone_ids: list[int],
            silver_out: Path, quar_out: Path, tmp_dir: Path) -> dict:
-    con = _con(tmp_dir)
     flags = rules.duckdb_flags(period_start, period_end, zone_ids)
     flag_cols = ", ".join(f"{sql} AS f_{code}" for code, sql in flags.items())
     con.execute(f"CREATE TEMP TABLE flagged AS SELECT *, {flag_cols}, {rules.duckdb_dup_sql()} AS f_DUPLICATE "
@@ -75,8 +88,8 @@ def silver(bronze_files: list[Path], period_start: str, period_end: str, zone_id
     return {"rows_in": n_in, "rows_silver": n_s, "rows_quarantine": n_q}
 
 
-def gold(silver_files: list[Path], zones_csv: Path, daily_out: Path, hourly_out: Path, tmp_dir: Path) -> dict:
-    con = _con(tmp_dir)
+@_closed
+def gold(con, silver_files: list[Path], zones_csv: Path, daily_out: Path, hourly_out: Path, tmp_dir: Path) -> dict:
     con.execute(f"CREATE TEMP VIEW s AS SELECT * FROM read_parquet({_lst(silver_files)})")
     con.execute(f"CREATE TEMP TABLE z AS SELECT CAST(LocationID AS INTEGER) AS location_id, Borough AS borough, "
                 f"Zone AS zone FROM read_csv('{zones_csv.as_posix()}', header=true)")

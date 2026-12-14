@@ -1,0 +1,61 @@
+{
+  "gold_revenue_usd": 1137207673.73,
+  "by_first_reason": [
+    {
+      "code": "PICKUP_OUT_OF_PERIOD",
+      "rows": 420,
+      "total_amount_usd": 13304.84,
+      "fare_amount_usd": 9269.9
+    },
+    {
+      "code": "DROPOFF_BEFORE_PICKUP",
+      "rows": 1575,
+      "total_amount_usd": 46194.79,
+      "fare_amount_usd": 33495.81
+    },
+    {
+      "code": "DURATION_TOO_LONG",
+      "rows": 230,
+      "total_amount_usd": 11216.82,
+      "fare_amount_usd": 9994.34
+    },
+    {
+      "code": "NEGATIVE_AMOUNT",
+      "rows": 733861,
+      "total_amount_usd": -16688768.96,
+      "fare_amount_usd": -13919250.88
+    },
+    {
+      "code": "FARE_OUTLIER",
+      "rows": 36,
+      "total_amount_usd": 810185.71,
+      "fare_amount_usd": 807935.76
+    },
+    {
+      "code": "DISTANCE_INVALID",
+      "rows": 1079,
+      "total_amount_usd": 68902.85,
+      "fare_amount_usd": 61341.57
+    },
+    {
+      "code": "ZERO_DISTANCE_WITH_FARE",
+      "rows": 714692,
+      "total_amount_usd": 24398878.57,
+      "fare_amount_usd": 19779171.06
+    },
+    {
+      "code": "PASSENGER_OUTLIER",
+      "rows": 18,
+      "total_amount_usd": 1492.31,
+      "fare_amount_usd": 1277.3
+    },
+    {
+      "code": "DUPLICATE",
+      "rows": 2,
+      "total_amount_usd": 45.06,
+      "fare_amount_usd": 27.7
+    }
+  ],
+  "negative_amount_share_of_gold_revenue": -0.014675,
+  "zero_distance_with_fare_share_of_gold_revenue": 0.021455
+}

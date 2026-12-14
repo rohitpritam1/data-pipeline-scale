@@ -1,0 +1,536 @@
+{
+  "label": "ESTIMATE. Not measured. Built from list prices and the assumptions below.",
+  "prices_looked_up_on": "2026-12-13",
+  "assumptions": {
+    "vm_runtime_multiplier": {
+      "low": 1.0,
+      "mid": 1.5,
+      "high": 2.5,
+      "why": "a cloud vCPU is one hyperthread; this PC runs 4 threads on fast desktop cores"
+    },
+    "vm_startup_seconds": 120,
+    "vm_startup_why": "boot, install dependencies, pull code (billed)",
+    "serverless_runtime_multiplier": {
+      "low": 0.5,
+      "mid": 1.0,
+      "high": 2.0,
+      "why": "2X-Small is a small cluster; SQL engine similar to a laptop engine. Unknown, so a wide range"
+    },
+    "serverless_idle_tail_seconds": 60,
+    "serverless_idle_why": "assumed auto-stop tail after the last query. The auto-stop time is a setting chosen by the owner of the warehouse and I did not verify the product default, so the tables also show 300 s and 600 s",
+    "serverless_idle_sweep_seconds": [
+      60,
+      300,
+      600
+    ],
+    "engineer_hour_usd": 50,
+    "engineer_hour_why": "ASSUMPTION for scale only, replace with your own rate. It is not a measured or sourced figure",
+    "spark_nodes": 3,
+    "spark_nodes_why": "1 primary + 2 core, m8g.xlarge each, 12 vCPU in total",
+    "spark_runtime_multiplier": {
+      "low": 0.7,
+      "mid": 1.5,
+      "high": 3.0,
+      "why": "12 vCPU against our 4 threads, but Spark pays shuffle and JVM overhead at this size"
+    },
+    "spark_startup_seconds": 600,
+    "spark_startup_why": "cluster provisioning and bootstrap, billed, assumed 10 minutes for a transient cluster",
+    "bq_bytes_per_row_logical": 147,
+    "bq_why": "sum of standard BigQuery column widths for the 19 business columns (2 timestamps 8 B, 6 ints 8 B, 10 floats 8 B, 1 short string about 3 B)"
+  },
+  "measured_inputs": {
+    "duckdb": {
+      "rows_m": [
+        2.964624,
+        9.554778,
+        20.332093,
+        41.16972
+      ],
+      "seconds": [
+        3.242,
+        11.081000000000001,
+        25.293000000000003,
+        51.661
+      ],
+      "intercept_s": -0.7362830344549671,
+      "slope_s_per_m_rows": 1.2729071272042733,
+      "r2": 0.9998653321926393,
+      "t12": 51.661,
+      "t1": 3.242,
+      "rows12": 41169720.0,
+      "rows_per_second_at_12": 796920.6945277869,
+      "peak_mb_partitioned": 2162.2
+    },
+    "polars": {
+      "rows_m": [
+        2.964624,
+        9.554778,
+        20.332093,
+        41.16972
+      ],
+      "seconds": [
+        1.2089999999999999,
+        3.79,
+        9.875,
+        19.417
+      ],
+      "intercept_s": -0.3728449632027182,
+      "slope_s_per_m_rows": 0.4834070861010708,
+      "r2": 0.9978702025255245,
+      "t12": 19.417,
+      "t1": 1.2089999999999999,
+      "rows12": 41169720.0,
+      "rows_per_second_at_12": 2120292.5271669156,
+      "peak_mb_partitioned": 2351.7
+    },
+    "polars_lazy": {
+      "rows_m": [
+        2.964624,
+        9.554778,
+        20.332093,
+        41.16972
+      ],
+      "seconds": [
+        1.889,
+        5.9879999999999995,
+        13.136000000000001,
+        27.829
+      ],
+      "intercept_s": -0.4061857713580963,
+      "slope_s_per_m_rows": 0.6817875535470795,
+      "r2": 0.999437288338885,
+      "t12": 27.829,
+      "t1": 1.889,
+      "rows12": 41169720.0,
+      "rows_per_second_at_12": 1479381.9397031872,
+      "peak_mb_partitioned": 1630.9
+    }
+  },
+  "serverless_idle_sweep": {
+    "one_month_run": [
+      {
+        "idle_seconds": 60,
+        "case": "low",
+        "billed_seconds": 62,
+        "usd": 0.048340865740740736
+      },
+      {
+        "idle_seconds": 60,
+        "case": "mid",
+        "billed_seconds": 64,
+        "usd": 0.05001506481481481
+      },
+      {
+        "idle_seconds": 60,
+        "case": "high",
+        "billed_seconds": 69,
+        "usd": 0.05336346296296296
+      },
+      {
+        "idle_seconds": 300,
+        "case": "low",
+        "billed_seconds": 302,
+        "usd": 0.23500753240740738
+      },
+      {
+        "idle_seconds": 300,
+        "case": "mid",
+        "billed_seconds": 304,
+        "usd": 0.23668173148148147
+      },
+      {
+        "idle_seconds": 300,
+        "case": "high",
+        "billed_seconds": 309,
+        "usd": 0.2400301296296296
+      },
+      {
+        "idle_seconds": 600,
+        "case": "low",
+        "billed_seconds": 602,
+        "usd": 0.46834086574074074
+      },
+      {
+        "idle_seconds": 600,
+        "case": "mid",
+        "billed_seconds": 604,
+        "usd": 0.47001506481481475
+      },
+      {
+        "idle_seconds": 600,
+        "case": "high",
+        "billed_seconds": 609,
+        "usd": 0.47336346296296294
+      }
+    ],
+    "year_backfill_1x": [
+      {
+        "idle_seconds": 60,
+        "case": "low",
+        "billed_seconds": 86,
+        "usd": 0.06675705555555556
+      },
+      {
+        "idle_seconds": 60,
+        "case": "mid",
+        "billed_seconds": 112,
+        "usd": 0.08684744444444444
+      },
+      {
+        "idle_seconds": 60,
+        "case": "high",
+        "billed_seconds": 163,
+        "usd": 0.12702822222222224
+      },
+      {
+        "idle_seconds": 300,
+        "case": "low",
+        "billed_seconds": 326,
+        "usd": 0.25342372222222226
+      },
+      {
+        "idle_seconds": 300,
+        "case": "mid",
+        "billed_seconds": 352,
+        "usd": 0.27351411111111107
+      },
+      {
+        "idle_seconds": 300,
+        "case": "high",
+        "billed_seconds": 403,
+        "usd": 0.31369488888888886
+      },
+      {
+        "idle_seconds": 600,
+        "case": "low",
+        "billed_seconds": 626,
+        "usd": 0.48675705555555554
+      },
+      {
+        "idle_seconds": 600,
+        "case": "mid",
+        "billed_seconds": 652,
+        "usd": 0.5068474444444445
+      },
+      {
+        "idle_seconds": 600,
+        "case": "high",
+        "billed_seconds": 703,
+        "usd": 0.5470282222222221
+      }
+    ],
+    "year_backfill_10x": [
+      {
+        "idle_seconds": 60,
+        "case": "low",
+        "billed_seconds": 322,
+        "usd": 0.2501784510927288
+      },
+      {
+        "idle_seconds": 60,
+        "case": "mid",
+        "billed_seconds": 583,
+        "usd": 0.4536902355187909
+      },
+      {
+        "idle_seconds": 60,
+        "case": "high",
+        "billed_seconds": 1107,
+        "usd": 0.8607138043709152
+      },
+      {
+        "idle_seconds": 300,
+        "case": "low",
+        "billed_seconds": 562,
+        "usd": 0.4368451177593955
+      },
+      {
+        "idle_seconds": 300,
+        "case": "mid",
+        "billed_seconds": 823,
+        "usd": 0.6403569021854576
+      },
+      {
+        "idle_seconds": 300,
+        "case": "high",
+        "billed_seconds": 1347,
+        "usd": 1.0473804710375818
+      },
+      {
+        "idle_seconds": 600,
+        "case": "low",
+        "billed_seconds": 862,
+        "usd": 0.6701784510927288
+      },
+      {
+        "idle_seconds": 600,
+        "case": "mid",
+        "billed_seconds": 1123,
+        "usd": 0.873690235518791
+      },
+      {
+        "idle_seconds": 600,
+        "case": "high",
+        "billed_seconds": 1647,
+        "usd": 1.2807138043709152
+      }
+    ]
+  },
+  "engineer_time_comparison": {
+    "engineer_hour_usd_assumed": 50,
+    "why": "ASSUMPTION for scale only, replace with your own rate. It is not a measured or sourced figure",
+    "twelve_monthly_runs_highest_estimate_usd": {
+      "a) single VM": 0.07824840466666667,
+      "b) serverless, 600 s idle": 5.680361555555555,
+      "c) Spark": 1.3753818210000002
+    },
+    "years_of_monthly_runs_per_engineer_hour": {
+      "a) single VM": 638.9906632984645,
+      "b) serverless, 600 s idle": 8.8022566012719,
+      "c) Spark": 36.35354142142613
+    }
+  },
+  "year_backfill_1x": [
+    {
+      "scenario": "a) single VM, DuckDB (m8g.xlarge, 4 vCPU 16 GiB)",
+      "case": "low",
+      "billed_seconds": 172,
+      "usd": 0.008560161866666667
+    },
+    {
+      "scenario": "a) single VM, DuckDB (m8g.xlarge, 4 vCPU 16 GiB)",
+      "case": "mid",
+      "billed_seconds": 197,
+      "usd": 0.0098482428
+    },
+    {
+      "scenario": "a) single VM, DuckDB (m8g.xlarge, 4 vCPU 16 GiB)",
+      "case": "high",
+      "billed_seconds": 249,
+      "usd": 0.012424404666666668
+    },
+    {
+      "scenario": "b) serverless SQL warehouse (Databricks 2X-Small, 4 DBU/h)",
+      "case": "low",
+      "billed_seconds": 86,
+      "usd": 0.06675705555555556
+    },
+    {
+      "scenario": "b) serverless SQL warehouse (Databricks 2X-Small, 4 DBU/h)",
+      "case": "mid",
+      "billed_seconds": 112,
+      "usd": 0.08684744444444444
+    },
+    {
+      "scenario": "b) serverless SQL warehouse (Databricks 2X-Small, 4 DBU/h)",
+      "case": "high",
+      "billed_seconds": 163,
+      "usd": 0.12702822222222224
+    },
+    {
+      "scenario": "c) Spark cluster (EMR on EC2, 3 x m8g.xlarge)",
+      "case": "low",
+      "billed_seconds": 636,
+      "usd": 0.11896242489999999
+    },
+    {
+      "scenario": "c) Spark cluster (EMR on EC2, 3 x m8g.xlarge)",
+      "case": "mid",
+      "billed_seconds": 677,
+      "usd": 0.1266909105
+    },
+    {
+      "scenario": "c) Spark cluster (EMR on EC2, 3 x m8g.xlarge)",
+      "case": "high",
+      "billed_seconds": 755,
+      "usd": 0.14118182099999999
+    }
+  ],
+  "year_backfill_10x": [
+    {
+      "scenario": "a) single VM, DuckDB (m8g.xlarge, 4 vCPU 16 GiB)",
+      "case": "low",
+      "billed_seconds": 643,
+      "usd": 0.03208002538583334
+    },
+    {
+      "scenario": "a) single VM, DuckDB (m8g.xlarge, 4 vCPU 16 GiB)",
+      "case": "mid",
+      "billed_seconds": 905,
+      "usd": 0.04512803807875001
+    },
+    {
+      "scenario": "a) single VM, DuckDB (m8g.xlarge, 4 vCPU 16 GiB)",
+      "case": "high",
+      "billed_seconds": 1428,
+      "usd": 0.07122406346458335
+    },
+    {
+      "scenario": "b) serverless SQL warehouse (Databricks 2X-Small, 4 DBU/h)",
+      "case": "low",
+      "billed_seconds": 322,
+      "usd": 0.2501784510927288
+    },
+    {
+      "scenario": "b) serverless SQL warehouse (Databricks 2X-Small, 4 DBU/h)",
+      "case": "mid",
+      "billed_seconds": 583,
+      "usd": 0.4536902355187909
+    },
+    {
+      "scenario": "b) serverless SQL warehouse (Databricks 2X-Small, 4 DBU/h)",
+      "case": "high",
+      "billed_seconds": 1107,
+      "usd": 0.8607138043709152
+    },
+    {
+      "scenario": "c) Spark cluster (EMR on EC2, 3 x m8g.xlarge)",
+      "case": "low",
+      "billed_seconds": 966,
+      "usd": 0.1807020666378125
+    },
+    {
+      "scenario": "c) Spark cluster (EMR on EC2, 3 x m8g.xlarge)",
+      "case": "mid",
+      "billed_seconds": 1385,
+      "usd": 0.2589901427953126
+    },
+    {
+      "scenario": "c) Spark cluster (EMR on EC2, 3 x m8g.xlarge)",
+      "case": "high",
+      "billed_seconds": 2170,
+      "usd": 0.405780285590625
+    }
+  ],
+  "one_month_run": [
+    {
+      "scenario": "a",
+      "case": "low",
+      "billed_seconds": 124,
+      "usd": 0.006198680155555556
+    },
+    {
+      "scenario": "a",
+      "case": "mid",
+      "billed_seconds": 126,
+      "usd": 0.006306020233333334
+    },
+    {
+      "scenario": "a",
+      "case": "high",
+      "billed_seconds": 131,
+      "usd": 0.00652070038888889
+    },
+    {
+      "scenario": "b",
+      "case": "low",
+      "billed_seconds": 62,
+      "usd": 0.048340865740740736
+    },
+    {
+      "scenario": "b",
+      "case": "mid",
+      "billed_seconds": 64,
+      "usd": 0.05001506481481481
+    },
+    {
+      "scenario": "b",
+      "case": "high",
+      "billed_seconds": 69,
+      "usd": 0.05336346296296296
+    },
+    {
+      "scenario": "c",
+      "case": "low",
+      "billed_seconds": 603,
+      "usd": 0.11276353540833334
+    },
+    {
+      "scenario": "c",
+      "case": "mid",
+      "billed_seconds": 606,
+      "usd": 0.11340757587500003
+    },
+    {
+      "scenario": "c",
+      "case": "high",
+      "billed_seconds": 613,
+      "usd": 0.11461515175000002
+    }
+  ],
+  "bigquery_crosscheck": {
+    "label": "ESTIMATE",
+    "gib_processed_per_year_run": 11.272633150219917,
+    "usd_without_free_tier": 0.06880269256726024,
+    "usd_at_10x_without_free_tier": 0.6880269256726024
+  },
+  "storage": {
+    "lake_gb": 1.407326067,
+    "usd_per_month_1x": 0.032368499541000004,
+    "usd_per_month_10x": 0.32368499541000006
+  },
+  "projection": {
+    "duckdb": {
+      "rows_10x": 411697200.0,
+      "seconds_10x_linear_fit": 523.3160170955882,
+      "seconds_10x_pure_scaling": 516.61,
+      "stress": {
+        "engine": "duckdb",
+        "months": 12,
+        "aborted": false,
+        "rows_in": 41169720,
+        "rows_silver": 39718166,
+        "rows_quarantine": 1451554,
+        "seconds": 47.949,
+        "peak_rss_mb": 3686.0,
+        "sampled_peak_rss_mb": 3684.7,
+        "io_read_mb": 22604.0,
+        "io_write_mb": 30619.8
+      }
+    },
+    "polars": {
+      "rows_10x": 411697200.0,
+      "seconds_10x_linear_fit": 198.64449884476704,
+      "seconds_10x_pure_scaling": 194.17000000000002,
+      "stress": {
+        "engine": "polars",
+        "aborted": true,
+        "returncode": 99,
+        "guard_mb": 6000,
+        "seconds_until_abort": 2.1,
+        "stdout_tail": "MEMORY GUARD: rss 6107 MB above limit 6000 MB, aborting\n"
+      }
+    },
+    "polars_lazy": {
+      "rows_10x": 411697200.0,
+      "seconds_10x_linear_fit": 280.2838410188246,
+      "seconds_10x_pure_scaling": 278.29,
+      "stress": {
+        "engine": "polars_lazy",
+        "months": 12,
+        "aborted": false,
+        "rows_in": 41169720,
+        "rows_silver": 39718166,
+        "rows_quarantine": 1451554,
+        "seconds": 15.886,
+        "peak_rss_mb": 3137.1,
+        "sampled_peak_rss_mb": 3128.4,
+        "io_read_mb": 2540.8,
+        "io_write_mb": 844.4
+      }
+    }
+  },
+  "triggers": {
+    "polars_lazy_unpartitioned_peak_mb": 3137.1,
+    "polars_lazy_unpartitioned_seconds": 15.886,
+    "polars_lazy_bytes_per_row_upper_bound": 76.19920660135654,
+    "duckdb_unpartitioned_peak_mb": 3686.0,
+    "polars_unpartitioned_aborted": true,
+    "polars_unpartitioned_peak_mb": null,
+    "duckdb_rows_per_second": 796920.6945277869,
+    "rows_per_1h_window_this_pc": 2868914500.300033,
+    "rows_per_1h_window_16vcpu_if_scaling_perfect": 11475658001.200132,
+    "rows_per_4h_window_this_pc": 11475658001.200132,
+    "rows_per_4h_window_16vcpu_if_scaling_perfect": 45902632004.80053
+  }
+}

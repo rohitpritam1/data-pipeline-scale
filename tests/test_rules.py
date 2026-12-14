@@ -9,10 +9,10 @@ import pyarrow.parquet as pq
 import pytest
 
 from pipeline import rules
-from pipeline.engines import duckdb_engine, polars_engine
+from pipeline.engines import duckdb_engine, polars_engine, polars_lazy_engine
 from pipeline.tables import BRONZE_SCHEMA
 
-ENGINES = [duckdb_engine, polars_engine]
+ENGINES = [duckdb_engine, polars_engine, polars_lazy_engine]
 ZONES = list(range(1, 266))
 D = dt.datetime(2024, 3, 10, 12, 0, 0)
 
@@ -104,3 +104,22 @@ def test_rule_tables_are_consistent():
     assert rules.CODES[-1] == "DUPLICATE"
     assert set(rules.duckdb_flags("2024-03-01 00:00:00", "2024-04-01 00:00:00", ZONES)) == set(rules.CODES[:-1])
     assert set(rules.polars_flags("2024-03-01 00:00:00", "2024-04-01 00:00:00", ZONES)) == set(rules.CODES[:-1])
+
+
+def test_lazy_engine_dedup_across_files_uses_scan_order_not_row_id(tmp_path):
+    """Row ids restart in every bronze file. A repeat in file B of a trip in file A is a duplicate, and an
+    unrelated trip that happens to share a row id with a trip in file A is not."""
+    def write(name, rows):
+        p = tmp_path / name
+        pq.write_table(pa.table({f.name: [r[f.name] for r in rows] for f in BRONZE_SCHEMA}, schema=BRONZE_SCHEMA), p)
+        return p
+
+    other = dict(pickup_ts=D + dt.timedelta(hours=5), dropoff_ts=D + dt.timedelta(hours=5, minutes=4))
+    a = write("a.parquet", [row(0), row(1, **other)])
+    b = write("b.parquet", [row(0, pickup_ts=D + dt.timedelta(hours=7), dropoff_ts=D + dt.timedelta(hours=7, minutes=4)),
+                            row(1)])                      # row(1) here repeats row(0) of file a
+    s, q = tmp_path / "s.parquet", tmp_path / "q.parquet"
+    res = polars_lazy_engine.silver([a, b], "2024-03-01 00:00:00", "2024-04-01 00:00:00", ZONES, s, q, tmp_path / "x")
+    assert res == {"rows_in": 4, "rows_silver": 3, "rows_quarantine": 1}
+    quar = pq.read_table(q).to_pylist()
+    assert [(r["_row_id"], r["reason_primary"]) for r in quar] == [(1, "DUPLICATE")]

@@ -1,0 +1,13 @@
+{
+  "engine": "polars_lazy",
+  "months": 12,
+  "aborted": false,
+  "rows_in": 41169720,
+  "rows_silver": 39718166,
+  "rows_quarantine": 1451554,
+  "seconds": 15.886,
+  "peak_rss_mb": 3137.1,
+  "sampled_peak_rss_mb": 3128.4,
+  "io_read_mb": 2540.8,
+  "io_write_mb": 844.4
+}

@@ -77,9 +77,8 @@ def lake(tmp_path, monkeypatch):
     data = tmp_path / "lake"
     raw = tmp_path / "raw"
     raw.mkdir()
-    zones = ROOT / "data" / "raw" / "taxi_zone_lookup.csv"
-    if not zones.exists():
-        pytest.skip("run python -m pipeline.fetch first (zone lookup missing)")
+    # A checked-in copy of the public zone lookup, so the tests run on a clean clone with no download.
+    zones = ROOT / "tests" / "fixtures" / "taxi_zone_lookup.csv"
     shutil.copy(zones, raw / "taxi_zone_lookup.csv")
     for name, val in dict(DATA=data, BRONZE_DIR=data / "bronze", SILVER_DIR=data / "silver",
                           QUAR_DIR=data / "quarantine", GOLD_DIR=data / "gold", DQ_DIR=tmp_path / "dq",

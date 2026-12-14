@@ -1,20 +1,20 @@
 # Runbook
 
 Who this is for: whoever is on call for the monthly taxi pipeline. Every command is run from the project folder
-with the project `.venv` active.
+with the project `.venv` active (`.venv\Scripts\activate` on Windows, `source .venv/bin/activate` on macOS and Linux).
 
 ## Normal operation
 
 | Task | Command |
 |---|---|
-| Download the files (resumes, records size and sha256) | `python -m pipeline.fetch --months 2024-01..2024-12` |
+| Download the files (resumes, records size and sha256, warns if a file differs from `results/raw_sha256.json`) | `python -m pipeline.fetch --months 2024-01..2024-12` |
 | Run everything for some months | `python -m pipeline run --months 2024-01..2024-12 --engine duckdb` |
 | Run one stage only | `python -m pipeline run --months 2024-03 --stages silver,gold` |
 | See what exists per layer, and whether a raw file changed since it was loaded | `python -m pipeline status` |
 | Roll the per-month quality reports into one table | `python -m pipeline dq-summary` |
 
-Exit code 0 means every requested month finished. Exit code 2 means at least one month was rejected or skipped
-(the other months are still processed). An orchestrator should alert on a non-zero exit code.
+Exit code 0 means every requested month finished. Exit code 2 means at least one month was rejected, skipped or failed
+with an engine error such as running out of memory (the other months are still processed). An orchestrator should alert on a non-zero exit code.
 
 Logs are JSON lines on stderr and in `results/logs/pipeline.jsonl`. Useful events:
 `schema_check`, `stage_start`, `stage_end` (carries seconds, peak memory, rows, bytes), `dq_alert`,
@@ -26,8 +26,10 @@ Logs are JSON lines on stderr and in `results/logs/pipeline.jsonl`. Useful event
 2. Run `python -m pipeline run --months <range> --engine duckdb`. Months are processed one at a time, so memory use does
    not grow with the range. A 12 month backfill takes about as long as 12 monthly runs, see the README for measured numbers.
 3. Check `results/dq/dq_<month>.json` for each month, or `python -m pipeline dq-summary` for the whole range.
-4. A backfill can be stopped and restarted at any point. A month is either fully published or not published at all
-   (the new partition is built in a temp folder and swapped in, the old one is deleted only after the swap).
+4. A backfill can be stopped and restarted at any point. Each partition is built in a temp folder and swapped in, and
+   the old one is deleted only after the swap, so no partition is ever half written. Layers are published one after
+   another (silver and quarantine, then gold), so a crash can leave a month with silver but old or no gold. Re-run
+   that month to repair it (idempotent). This is the same limit as in the README.
 
 ## Re-running a month (idempotent)
 
@@ -89,7 +91,7 @@ alert definitions to wire into a scheduler or monitoring system, they are not co
 | `schema_check` fail | upstream renamed or retyped a column | read `problems` in the log, update the mapping, add a test, re-run the month |
 | Quarantine rate jumps | new kind of bad data, or a rule too strict for a new payment type | open `data/lake/quarantine/month=*/`, group by `reason_primary`, decide whether to change the rule |
 | `ValidationError ... != in` | row counts do not reconcile | do not publish, investigate, the stage did not swap its partition |
-| Out of memory | partition too large for the box | run fewer threads (`PIPELINE_THREADS`), lower `PIPELINE_DUCKDB_MEMORY` so DuckDB spills, or move to the next size of VM, see DECISIONS.md |
+| Out of memory (`month_failed`, reason `engine_error`) | partition too large for the box | run fewer threads (`PIPELINE_THREADS`), lower `PIPELINE_DUCKDB_MEMORY` so DuckDB spills, or move to the next size of VM, see DECISIONS.md |
 | Leftover `data/lake/_tmp/*` | a run was killed | safe to delete, nothing is read from there |
 | Disk full | spill files and temp partitions | free space, re-run the month |
 
@@ -98,8 +100,12 @@ alert definitions to wire into a scheduler or monitoring system, they are not co
 ```
 python -m pipeline.bench scaling --reps 3
 python -m pipeline.bench stress
+python -m pipeline.bench scaling --reps 3 --engines polars_lazy --limit-mb 4000   # lazy Polars, new folder
+python -m pipeline.bench stress --engines polars_lazy --limit-mb 4000
+python -m pipeline.bench memory --months 2023-01..2024-12 --engine duckdb --limit-mb 4000
 python -m pipeline.charts --bench results/bench/<ts> --stress results/bench/stress-<ts>
 python -m pipeline.costmodel --bench results/bench/<ts> --stress results/bench/stress-<ts>
 ```
 
-Run these when the PC is otherwise idle. Each run is written to a new timestamped folder and never overwrites an old one.
+Run these when the machine is otherwise idle. Peak memory is read from the OS on Windows (`peak_wset`), Linux and macOS
+(`getrusage`, with the unit handled per OS), and is never lower than the 20 Hz sampled peak. Each run is written to a new timestamped folder and never overwrites an old one.

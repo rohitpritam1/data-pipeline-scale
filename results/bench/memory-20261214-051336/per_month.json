@@ -1,0 +1,229 @@
+{
+  "engine": "duckdb",
+  "months": "2023-01..2024-12",
+  "returncode": 0,
+  "failed": [],
+  "process_seconds": 197.7,
+  "rss_guard_mb": 4000,
+  "platform": "win32",
+  "rows": [
+    {
+      "month": "2023-01",
+      "bronze_seconds": 1.934,
+      "bronze_sampled_peak_rss_mb": 1303.5,
+      "silver_seconds": 4.208,
+      "silver_sampled_peak_rss_mb": 1631.2,
+      "gold_seconds": 0.234,
+      "gold_sampled_peak_rss_mb": 179.6
+    },
+    {
+      "month": "2023-02",
+      "bronze_seconds": 1.328,
+      "bronze_sampled_peak_rss_mb": 1274.2,
+      "silver_seconds": 2.374,
+      "silver_sampled_peak_rss_mb": 1650.4,
+      "gold_seconds": 0.193,
+      "gold_sampled_peak_rss_mb": 214.1
+    },
+    {
+      "month": "2023-03",
+      "bronze_seconds": 1.56,
+      "bronze_sampled_peak_rss_mb": 1691.7,
+      "silver_seconds": 2.668,
+      "silver_sampled_peak_rss_mb": 1868.6,
+      "gold_seconds": 0.214,
+      "gold_sampled_peak_rss_mb": 230.1
+    },
+    {
+      "month": "2023-04",
+      "bronze_seconds": 1.491,
+      "bronze_sampled_peak_rss_mb": 1826.9,
+      "silver_seconds": 2.865,
+      "silver_sampled_peak_rss_mb": 1866.5,
+      "gold_seconds": 0.279,
+      "gold_sampled_peak_rss_mb": 248.0
+    },
+    {
+      "month": "2023-05",
+      "bronze_seconds": 1.785,
+      "bronze_sampled_peak_rss_mb": 1976.6,
+      "silver_seconds": 5.576,
+      "silver_sampled_peak_rss_mb": 1928.1,
+      "gold_seconds": 0.324,
+      "gold_sampled_peak_rss_mb": 250.5
+    },
+    {
+      "month": "2023-06",
+      "bronze_seconds": 2.286,
+      "bronze_sampled_peak_rss_mb": 1949.2,
+      "silver_seconds": 6.391,
+      "silver_sampled_peak_rss_mb": 1788.1,
+      "gold_seconds": 0.335,
+      "gold_sampled_peak_rss_mb": 253.5
+    },
+    {
+      "month": "2023-07",
+      "bronze_seconds": 1.99,
+      "bronze_sampled_peak_rss_mb": 1368.4,
+      "silver_seconds": 4.791,
+      "silver_sampled_peak_rss_mb": 1691.9,
+      "gold_seconds": 0.325,
+      "gold_sampled_peak_rss_mb": 241.9
+    },
+    {
+      "month": "2023-08",
+      "bronze_seconds": 1.867,
+      "bronze_sampled_peak_rss_mb": 1764.7,
+      "silver_seconds": 4.524,
+      "silver_sampled_peak_rss_mb": 1623.2,
+      "gold_seconds": 0.298,
+      "gold_sampled_peak_rss_mb": 244.8
+    },
+    {
+      "month": "2023-09",
+      "bronze_seconds": 1.584,
+      "bronze_sampled_peak_rss_mb": 1344.1,
+      "silver_seconds": 4.409,
+      "silver_sampled_peak_rss_mb": 1670.9,
+      "gold_seconds": 0.28,
+      "gold_sampled_peak_rss_mb": 251.3
+    },
+    {
+      "month": "2023-10",
+      "bronze_seconds": 1.996,
+      "bronze_sampled_peak_rss_mb": 2060.9,
+      "silver_seconds": 5.169,
+      "silver_sampled_peak_rss_mb": 1959.3,
+      "gold_seconds": 0.336,
+      "gold_sampled_peak_rss_mb": 283.2
+    },
+    {
+      "month": "2023-11",
+      "bronze_seconds": 1.69,
+      "bronze_sampled_peak_rss_mb": 2009.6,
+      "silver_seconds": 5.319,
+      "silver_sampled_peak_rss_mb": 1892.7,
+      "gold_seconds": 0.293,
+      "gold_sampled_peak_rss_mb": 275.7
+    },
+    {
+      "month": "2023-12",
+      "bronze_seconds": 1.81,
+      "bronze_sampled_peak_rss_mb": 1999.5,
+      "silver_seconds": 5.925,
+      "silver_sampled_peak_rss_mb": 1868.4,
+      "gold_seconds": 0.329,
+      "gold_sampled_peak_rss_mb": 272.0
+    },
+    {
+      "month": "2024-01",
+      "bronze_seconds": 1.924,
+      "bronze_sampled_peak_rss_mb": 1874.3,
+      "silver_seconds": 5.516,
+      "silver_sampled_peak_rss_mb": 1785.1,
+      "gold_seconds": 0.32,
+      "gold_sampled_peak_rss_mb": 266.0
+    },
+    {
+      "month": "2024-02",
+      "bronze_seconds": 1.979,
+      "bronze_sampled_peak_rss_mb": 1848.4,
+      "silver_seconds": 5.055,
+      "silver_sampled_peak_rss_mb": 1773.3,
+      "gold_seconds": 0.488,
+      "gold_sampled_peak_rss_mb": 271.6
+    },
+    {
+      "month": "2024-03",
+      "bronze_seconds": 2.263,
+      "bronze_sampled_peak_rss_mb": 2061.4,
+      "silver_seconds": 7.39,
+      "silver_sampled_peak_rss_mb": 2032.4,
+      "gold_seconds": 0.321,
+      "gold_sampled_peak_rss_mb": 285.5
+    },
+    {
+      "month": "2024-04",
+      "bronze_seconds": 2.174,
+      "bronze_sampled_peak_rss_mb": 2099.6,
+      "silver_seconds": 7.449,
+      "silver_sampled_peak_rss_mb": 2006.2,
+      "gold_seconds": 0.324,
+      "gold_sampled_peak_rss_mb": 291.7
+    },
+    {
+      "month": "2024-05",
+      "bronze_seconds": 3.757,
+      "bronze_sampled_peak_rss_mb": 2137.9,
+      "silver_seconds": 11.134,
+      "silver_sampled_peak_rss_mb": 2033.1,
+      "gold_seconds": 0.587,
+      "gold_sampled_peak_rss_mb": 303.3
+    },
+    {
+      "month": "2024-06",
+      "bronze_seconds": 3.223,
+      "bronze_sampled_peak_rss_mb": 2065.4,
+      "silver_seconds": 9.423,
+      "silver_sampled_peak_rss_mb": 2055.2,
+      "gold_seconds": 0.639,
+      "gold_sampled_peak_rss_mb": 285.4
+    },
+    {
+      "month": "2024-07",
+      "bronze_seconds": 2.151,
+      "bronze_sampled_peak_rss_mb": 1924.4,
+      "silver_seconds": 6.307,
+      "silver_sampled_peak_rss_mb": 1995.6,
+      "gold_seconds": 0.302,
+      "gold_sampled_peak_rss_mb": 279.1
+    },
+    {
+      "month": "2024-08",
+      "bronze_seconds": 1.836,
+      "bronze_sampled_peak_rss_mb": 1871.2,
+      "silver_seconds": 3.342,
+      "silver_sampled_peak_rss_mb": 2006.9,
+      "gold_seconds": 0.301,
+      "gold_sampled_peak_rss_mb": 267.7
+    },
+    {
+      "month": "2024-09",
+      "bronze_seconds": 1.561,
+      "bronze_sampled_peak_rss_mb": 2125.9,
+      "silver_seconds": 4.956,
+      "silver_sampled_peak_rss_mb": 2183.5,
+      "gold_seconds": 0.43,
+      "gold_sampled_peak_rss_mb": 282.4
+    },
+    {
+      "month": "2024-10",
+      "bronze_seconds": 2.09,
+      "bronze_sampled_peak_rss_mb": 2199.2,
+      "silver_seconds": 7.335,
+      "silver_sampled_peak_rss_mb": 2141.4,
+      "gold_seconds": 0.298,
+      "gold_sampled_peak_rss_mb": 297.1
+    },
+    {
+      "month": "2024-11",
+      "bronze_seconds": 2.153,
+      "bronze_sampled_peak_rss_mb": 2159.4,
+      "silver_seconds": 6.591,
+      "silver_sampled_peak_rss_mb": 2260.2,
+      "gold_seconds": 0.298,
+      "gold_sampled_peak_rss_mb": 301.5
+    },
+    {
+      "month": "2024-12",
+      "bronze_seconds": 2.315,
+      "bronze_sampled_peak_rss_mb": 2147.4,
+      "silver_seconds": 6.817,
+      "silver_sampled_peak_rss_mb": 2274.2,
+      "gold_seconds": 0.315,
+      "gold_sampled_peak_rss_mb": 305.6
+    }
+  ],
+  "stdout_tail": "",
+  "stderr_tail": ""
+}

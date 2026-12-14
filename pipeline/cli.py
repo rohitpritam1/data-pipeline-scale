@@ -31,6 +31,9 @@ def cmd_run(a: argparse.Namespace) -> int:
         except ValidationError as e:
             log("month_failed", level="error", month=m, reason="validation", detail=str(e))
             failed.append((m, "validation"))
+        except Exception as e:   # engine errors such as an out-of-memory error: fail this month, keep the backfill going
+            log("month_failed", level="error", month=m, reason="engine_error", detail=f"{type(e).__name__}: {e}")
+            failed.append((m, "engine_error"))
     log("run_end", engine=a.engine, ok=[r["month"] for r in results], failed=failed,
         seconds=round(time.perf_counter() - t0, 2))
     if a.metrics_out:
@@ -64,12 +67,19 @@ def cmd_dq(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_dollars(a: argparse.Namespace) -> int:
+    from .reports import write_dollars_by_rule
+
+    write_dollars_by_rule()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="pipeline")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="run stages for the given months (idempotent: replaces those partitions)")
     r.add_argument("--months", required=True, help="2024-01..2024-12 or 2024-01,2024-05")
-    r.add_argument("--engine", choices=["duckdb", "polars"], default="duckdb")
+    r.add_argument("--engine", choices=["duckdb", "polars", "polars_lazy"], default="duckdb")
     r.add_argument("--stages", help="comma list of bronze,silver,gold (default all)")
     r.add_argument("--metrics-out", help="write per-stage metrics JSON here")
     r.add_argument("--raw-dir", help="read raw files from this folder instead of data/raw (used by the drift demo)")
@@ -79,6 +89,8 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(fn=cmd_status)
     d = sub.add_parser("dq-summary", help="roll the per-month DQ reports into results/dq/summary.md")
     d.set_defaults(fn=cmd_dq)
+    m = sub.add_parser("dq-dollars", help="money in quarantine by rule vs gold revenue, into results/dq/dollars_by_rule.md")
+    m.set_defaults(fn=cmd_dollars)
     a = ap.parse_args(argv)
     return a.fn(a)
 

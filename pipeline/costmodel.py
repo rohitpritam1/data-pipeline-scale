@@ -1,7 +1,10 @@
 """Cost estimate and 10x projection. Inputs: a benchmark summary (measured) and results/pricing/prices.json (list prices).
 Everything this module outputs is an ESTIMATE built from stated assumptions. Nothing here is measured on a cloud.
 
-  python -m pipeline.costmodel --bench results/bench/<ts> --stress results/bench/stress-<ts>
+  python -m pipeline.costmodel --bench results/bench/<ts> --stress results/bench/stress-<ts> \
+      [--lazy-bench results/bench/<ts> --lazy-stress results/bench/stress-<ts>]
+
+Rev 2 writes results/cost_model_rev2.{json,md}. The first version (results/cost_model.md) is kept as it was.
 """
 from __future__ import annotations
 
@@ -19,12 +22,15 @@ ASSUME = {
     "vm_startup_seconds": 120, "vm_startup_why": "boot, install dependencies, pull code (billed)",
     "serverless_runtime_multiplier": {"low": 0.5, "mid": 1.0, "high": 2.0,
                                       "why": "2X-Small is a small cluster; SQL engine similar to a laptop engine. Unknown, so a wide range"},
-    "serverless_idle_tail_seconds": 60, "serverless_idle_why": "assumed auto-stop tail after the last query",
+    "serverless_idle_tail_seconds": 60,
+    "serverless_idle_why": "assumed auto-stop tail after the last query. The auto-stop time is a setting chosen by the owner of the warehouse and I did not verify the product default, so the tables also show 300 s and 600 s",
+    "serverless_idle_sweep_seconds": [60, 300, 600],
+    "engineer_hour_usd": 50, "engineer_hour_why": "ASSUMPTION for scale only, replace with your own rate. It is not a measured or sourced figure",
     "spark_nodes": 3, "spark_nodes_why": "1 primary + 2 core, m8g.xlarge each, 12 vCPU in total",
     "spark_runtime_multiplier": {"low": 0.7, "mid": 1.5, "high": 3.0,
                                  "why": "12 vCPU against our 4 threads, but Spark pays shuffle and JVM overhead at this size"},
     "spark_startup_seconds": 600, "spark_startup_why": "cluster provisioning and bootstrap, billed, assumed 10 minutes for a transient cluster",
-    "bq_bytes_per_row_logical": 147, "bq_why": "sum of standard BigQuery column widths for the 17 business columns (2 timestamps 8 B, 6 ints 8 B, 10 floats 8 B, 1 short string about 3 B)",
+    "bq_bytes_per_row_logical": 147, "bq_why": "sum of standard BigQuery column widths for the 19 business columns (2 timestamps 8 B, 6 ints 8 B, 10 floats 8 B, 1 short string about 3 B)",
 }
 
 
@@ -38,6 +44,20 @@ def fit(xs: list[float], ys: list[float]) -> tuple[float, float, float]:
     return a, b, 1 - ss_res / ss_tot
 
 
+def scenarios_month(mo_sec: float, ec2: float, emr: float, dbu_h: float, dbu: float) -> dict:
+    """Highest-multiplier cases only matter here, but return all three for a) and c)."""
+    a = [{"usd": max(60, ASSUME["vm_startup_seconds"] + mo_sec * ASSUME["vm_runtime_multiplier"][k]) / 3600 * ec2}
+         for k in ("low", "mid", "high")]
+    c = [{"usd": max(60, ASSUME["spark_startup_seconds"] + mo_sec * ASSUME["spark_runtime_multiplier"][k]) / 3600
+          * ASSUME["spark_nodes"] * (ec2 + emr)} for k in ("low", "mid", "high")]
+    return {"a": a, "c": c}
+
+
+def serverless_usd(job_seconds: float, mult: float, idle: float, dbu_h: float, dbu: float) -> tuple[float, float]:
+    sec = max(60, idle + job_seconds * mult)
+    return sec, sec / 3600 * dbu_h * dbu
+
+
 def usd(x: float) -> str:
     return f"${x:,.4f}" if x < 1 else f"${x:,.2f}"
 
@@ -46,23 +66,31 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--bench", required=True)
     ap.add_argument("--stress", required=True)
+    ap.add_argument("--lazy-bench", help="benchmark folder of the lazy Polars engine (optional)")
+    ap.add_argument("--lazy-stress", help="stress folder of the lazy Polars engine (optional)")
     a = ap.parse_args()
     rows = load_summary(Path(a.bench))
+    if a.lazy_bench:
+        rows += load_summary(Path(a.lazy_bench))
     t = totals(rows)
     price = json.loads((C.RESULTS / "pricing" / "prices.json").read_text())
     stress = {e: json.loads((Path(a.stress) / f"stress_{e}.json").read_text()) for e in ("duckdb", "polars")}
+    engines = ["duckdb", "polars"]
+    if a.lazy_stress:
+        stress["polars_lazy"] = json.loads((Path(a.lazy_stress) / "stress_polars_lazy.json").read_text())
+        engines.append("polars_lazy")
     out: dict = {"label": "ESTIMATE. Not measured. Built from list prices and the assumptions below.",
                  "prices_looked_up_on": price["looked_up_on"], "assumptions": ASSUME, "measured_inputs": {}}
 
     meas = {}
-    for eng in ("duckdb", "polars"):
+    for eng in engines:
         xs = [t[(eng, n)]["rows"] / 1e6 for n in (1, 3, 6, 12)]
         ys = [t[(eng, n)]["sec"] for n in (1, 3, 6, 12)]
         ia, ib, r2 = fit(xs, ys)
         meas[eng] = {"rows_m": xs, "seconds": ys, "intercept_s": ia, "slope_s_per_m_rows": ib, "r2": r2,
                      "t12": ys[-1], "t1": ys[0], "rows12": xs[-1] * 1e6,
                      "rows_per_second_at_12": xs[-1] * 1e6 / ys[-1],
-                     "peak_mb_partitioned": max(r["max_peak_rss_mb"] for r in rows if r["engine"] == eng and r["months"] == 12)}
+                     "peak_mb_partitioned": max(r["median_peak_rss_mb"] for r in rows if r["engine"] == eng and r["months"] == 12)}
     out["measured_inputs"] = meas
 
     ec2 = price["ec2_m8g_xlarge_usd_per_hour"]["value"]
@@ -93,6 +121,27 @@ def main() -> None:
                         "usd": sec / 3600 * ASSUME["spark_nodes"] * (ec2 + emr)})
         return res
 
+    def sweep(job_s: float) -> list[dict]:
+        res = []
+        for idle in ASSUME["serverless_idle_sweep_seconds"]:
+            for k in ("low", "mid", "high"):
+                sec, u = serverless_usd(job_s, ASSUME["serverless_runtime_multiplier"][k], idle, dbu_h, dbu)
+                res.append({"idle_seconds": idle, "case": k, "billed_seconds": round(sec), "usd": u})
+        return res
+
+    t10 = base["intercept_s"] + base["slope_s_per_m_rows"] * base["rows12"] / 1e6 * 10
+    out["serverless_idle_sweep"] = {"one_month_run": sweep(base["t12"] / 12), "year_backfill_1x": sweep(base["t12"]),
+                                    "year_backfill_10x": sweep(t10)}
+    # a year of twelve monthly runs, per option, highest estimate (so the comparison to engineer time is conservative)
+    hi_idle = max(ASSUME["serverless_idle_sweep_seconds"])
+    month_hi = {"a) single VM": max(x["usd"] for x in scenarios_month(base["t12"] / 12, ec2, emr, dbu_h, dbu)["a"]),
+                "b) serverless, 600 s idle": max(x["usd"] for x in sweep(base["t12"] / 12) if x["idle_seconds"] == hi_idle),
+                "c) Spark": max(x["usd"] for x in scenarios_month(base["t12"] / 12, ec2, emr, dbu_h, dbu)["c"])}
+    eh = ASSUME["engineer_hour_usd"]
+    out["engineer_time_comparison"] = {
+        "engineer_hour_usd_assumed": eh, "why": ASSUME["engineer_hour_why"],
+        "twelve_monthly_runs_highest_estimate_usd": {k: v * 12 for k, v in month_hi.items()},
+        "years_of_monthly_runs_per_engineer_hour": {k: eh / (v * 12) for k, v in month_hi.items()}}
     out["year_backfill_1x"] = scenarios(1, "1x")
     out["year_backfill_10x"] = scenarios(10, "10x")
     # one average month, the normal monthly run
@@ -123,7 +172,7 @@ def main() -> None:
 
     # ---- 10x projection ----
     proj = {}
-    for eng in ("duckdb", "polars"):
+    for eng in engines:
         m = meas[eng]
         proj[eng] = {"rows_10x": m["rows12"] * 10,
                      "seconds_10x_linear_fit": m["intercept_s"] + m["slope_s_per_m_rows"] * m["rows12"] * 10 / 1e6,
@@ -136,6 +185,10 @@ def main() -> None:
     trig = {}
     sd = stress["duckdb"]
     sp = stress["polars"]
+    spl = stress.get("polars_lazy", {})
+    trig["polars_lazy_unpartitioned_peak_mb"] = spl.get("peak_rss_mb")
+    trig["polars_lazy_unpartitioned_seconds"] = spl.get("seconds")
+    trig["polars_lazy_bytes_per_row_upper_bound"] = (spl["peak_rss_mb"] * 1e6 / spl["rows_in"]) if spl.get("peak_rss_mb") else None
     trig["duckdb_unpartitioned_peak_mb"] = sd.get("peak_rss_mb")
     trig["polars_unpartitioned_aborted"] = bool(sp.get("aborted"))
     trig["polars_unpartitioned_peak_mb"] = sp.get("peak_rss_mb")
@@ -144,13 +197,15 @@ def main() -> None:
         trig[f"rows_per_{hours}h_window_this_pc"] = base["rows_per_second_at_12"] * 3600 * hours
         trig[f"rows_per_{hours}h_window_16vcpu_if_scaling_perfect"] = base["rows_per_second_at_12"] * 3600 * hours * 4
     out["triggers"] = trig
-    (C.RESULTS / "cost_model.json").write_text(json.dumps(out, indent=2, default=str))
+    (C.RESULTS / "cost_model_rev2.json").write_text(json.dumps(out, indent=2, default=str))
     write_md(out, price)
-    print("wrote results/cost_model.json and results/cost_model.md")
+    print("wrote results/cost_model_rev2.json and results/cost_model_rev2.md")
 
 
 def write_md(o: dict, price: dict) -> None:
-    L = ["# Cost model and 10x projection (ESTIMATES, not measurements)", "",
+    L = ["# Cost model and 10x projection, rev 2 (ESTIMATES, not measurements)", "",
+         "Rev 2 adds the serverless idle-time range, the lazy Polars engine, and a comparison with engineer time. It uses the median "
+         "peak memory of 3 runs. The first version, `cost_model.md`, is kept unchanged.", "",
          f"Prices were looked up on {o['prices_looked_up_on']}. They are public list prices, on-demand, US East. "
          "No discounts, savings plans, spot or commit. Every cloud figure below is an estimate built from the measured runtimes on this PC "
          "and the assumptions listed. None was measured on a cloud.", "", "## Measured inputs (this PC, 4 threads, median of 3)", "",
@@ -188,9 +243,28 @@ def write_md(o: dict, price: dict) -> None:
             out.append(f"| {lbl} | {usd(g['low']['usd'])} | {usd(g['mid']['usd'])} | {usd(g['high']['usd'])} | {g['mid']['billed_seconds']:,} |")
         return out
 
+    L += ["", "Rows in the three tables below use the 60 s idle tail for the serverless warehouse. The next section shows what longer "
+          "idle times do."]
     L += table("ESTIMATE: one monthly run (about 3.4M rows)", o["one_month_run"])
     L += table("ESTIMATE: full-year backfill today (41.2M rows)", o["year_backfill_1x"])
     L += table("ESTIMATE: full-year backfill at 10x data (412M rows)", o["year_backfill_10x"])
+    L += ["", "## ESTIMATE: serverless warehouse, cost against the idle time before it stops", "",
+          "The idle tail is billed after the last query. 60 s is my assumption. The auto-stop time is a setting chosen by the "
+          "owner of the warehouse, and I did not verify what the product default is, so this shows a range. Cost at the low / mid / high "
+          "runtime multiplier.", "", "| job | idle 60 s | idle 300 s | idle 600 s |", "|---|---:|---:|---:|"]
+    for key, label in (("one_month_run", "one monthly run"), ("year_backfill_1x", "full year today"), ("year_backfill_10x", "full year at 10x")):
+        cells = []
+        for idle in ASSUME["serverless_idle_sweep_seconds"]:
+            g = {x["case"]: x["usd"] for x in o["serverless_idle_sweep"][key] if x["idle_seconds"] == idle}
+            cells.append(f"{usd(g['low'])} / {usd(g['mid'])} / {usd(g['high'])}")
+        L.append(f"| {label} | " + " | ".join(cells) + " |")
+    e = o["engineer_time_comparison"]
+    L += ["", "## Compute against engineer time (ESTIMATE, with one assumed rate)", "",
+          f"Twelve monthly runs in a year, at the highest estimate for each option: "
+          + ", ".join(f"{k} {usd(v)}" for k, v in e["twelve_monthly_runs_highest_estimate_usd"].items()) + ". "
+          f"If an engineer hour is worth ${e['engineer_hour_usd_assumed']} ({e['why']}), one hour of engineering pays for about "
+          + "; ".join(f"{v:,.0f} years of monthly runs on {k}" for k, v in e["years_of_monthly_runs_per_engineer_hour"].items())
+          + ". The platform choice is decided by the people and operations it needs, not by the compute bill.", ""]
     b = o["bigquery_crosscheck"]
     L += ["", f"Pay-per-byte cross-check (BigQuery on-demand, ESTIMATE): about {b['gib_processed_per_year_run']:.1f} GiB processed for a year run, "
           f"{usd(b['usd_without_free_tier'])} before the 1 TiB monthly free tier, {usd(b['usd_at_10x_without_free_tier'])} at 10x. "
@@ -202,16 +276,23 @@ def write_md(o: dict, price: dict) -> None:
         L.append(f"- {e}: 10x rows = {p['rows_10x'] / 1e6:,.0f}M. Runtime on this PC from the fit: {p['seconds_10x_linear_fit'] / 60:.1f} minutes "
                  f"(simple 10 x measured: {p['seconds_10x_pure_scaling'] / 60:.1f} minutes).")
     sd, sp = o["projection"]["duckdb"]["stress"], o["projection"]["polars"]["stress"]
-    L += ["", "- Ten times more months (more history, same partition size): memory stays at the by-month peak above. This is measured by the 1, 3, 6, 12 month runs.",
+    spl = o["projection"].get("polars_lazy", {}).get("stress")
+    L += ["", "- Ten times more months (more history, same partition size): memory follows the size of the largest month in the run, not the number of months. "
+          "The 1, 3, 6 and 12 month runs show a rise from the 1 month to the 12 month cell (see the README), a separate 24 month run in one process "
+          "(results/bench/memory-*) shows the peak tracking each month's row count with a small remaining drift, and nothing was measured beyond 24 months.",
           f"- Each partition ten times bigger: the stress test processes all 12 months as one partition (about 11x the largest month). "
           f"DuckDB: {sd.get('seconds', 'n/a')} s, peak {sd.get('peak_rss_mb', 0) / 1000:.2f} GB. "
           + (f"Polars: aborted by the 6 GB guard after {sp.get('seconds_until_abort', 'n/a')} s." if sp.get("aborted")
-             else f"Polars: {sp.get('seconds', 'n/a')} s, peak {sp.get('peak_rss_mb', 0) / 1000:.2f} GB."), ""]
+             else f"Polars: {sp.get('seconds', 'n/a')} s, peak {sp.get('peak_rss_mb', 0) / 1000:.2f} GB.")]
+    if spl:
+        L[-1] += (f" Lazy Polars (streaming): {spl.get('seconds', 'n/a')} s, peak {spl.get('peak_rss_mb', 0) / 1000:.2f} GB"
+                  if not spl.get("aborted") else f" Lazy Polars: aborted by the {spl.get('guard_mb')} MB guard.")
+    L.append("")
     T = o["triggers"]
     L += [f"Throughput on this PC (DuckDB, full pipeline): {T['duckdb_rows_per_second']:,.0f} rows per second. "
           f"A 1 hour window holds about {T['rows_per_1h_window_this_pc'] / 1e6:,.0f}M rows, a 4 hour window {T['rows_per_4h_window_this_pc'] / 1e6:,.0f}M rows "
           f"on this machine (4 threads). A 16 vCPU VM would hold up to 4x that only if the job scaled perfectly, which is an upper bound and was not measured.", ""]
-    (C.RESULTS / "cost_model.md").write_text("\n".join(L) + "\n", encoding="utf-8")
+    (C.RESULTS / "cost_model_rev2.md").write_text("\n".join(L) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

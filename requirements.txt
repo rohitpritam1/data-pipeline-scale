@@ -1,3 +1,4 @@
+# Python 3.11. Pinned to the versions installed in the .venv that produced the results.
 duckdb==2.0.1
 polars==2.2.0
 pyarrow==26.0.1

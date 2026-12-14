@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import csv
-import hashlib
 import json
 import os
 import shutil
@@ -14,6 +13,7 @@ import pyarrow.parquet as pq
 
 from . import config as C
 from . import rules
+from .hashing import sha256  # noqa: F401  (re-exported, used by cli status)
 from .logs import log
 from .metrics import Measure
 from .schema import SchemaCheck, check_schema
@@ -37,17 +37,11 @@ def get_engine(name: str):
         from .engines import duckdb_engine as e
     elif name == "polars":
         from .engines import polars_engine as e
+    elif name == "polars_lazy":
+        from .engines import polars_lazy_engine as e
     else:
         raise ValueError(f"unknown engine {name!r}")
     return e
-
-
-def sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def zone_ids() -> list[int]:
@@ -60,7 +54,9 @@ def part_dir(layer: Path, month: str, *sub: str) -> Path:
 
 
 def publish(tmp_part: Path, final_part: Path) -> None:
-    """Replace exactly one partition directory. The old one is removed only after the new one is in place."""
+    """Replace exactly one partition directory. The old one is removed only after the new one is in place.
+    Two renames are not one atomic step: a crash between them leaves this partition missing until the month is
+    re-run. Layers are published one after another too (see README, honest limits)."""
     final_part.parent.mkdir(parents=True, exist_ok=True)
     old = None
     if final_part.exists():

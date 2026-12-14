@@ -15,8 +15,9 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 from . import config as C
 
 DOCS = C.ROOT / "docs"
-COL = {"duckdb": "#1f6fb4", "polars": "#d9731a"}
-LABEL = {"duckdb": "DuckDB", "polars": "Polars"}
+COL = {"duckdb": "#1f6fb4", "polars": "#d9731a", "polars_lazy": "#7b4fb0"}
+LABEL = {"duckdb": "DuckDB", "polars": "Polars (eager)", "polars_lazy": "Polars (lazy, streaming)"}
+ENGS = ("duckdb", "polars", "polars_lazy")
 INK, MUTED = "#222222", "#6b6b6b"
 plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False,
                      "axes.edgecolor": MUTED, "axes.labelcolor": INK, "text.color": INK, "figure.dpi": 140})
@@ -50,8 +51,9 @@ def totals(rows: list[dict]) -> dict:
 
 def scaling(rows: list[dict]) -> None:
     t = totals(rows)
-    fig, ax = plt.subplots(1, 2, figsize=(11, 4.2), gridspec_kw={"width_ratios": [1.15, 1]})
-    for eng in ("duckdb", "polars"):
+    engs = [e for e in ENGS if any(k[0] == e for k in t)]
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4.4), gridspec_kw={"width_ratios": [1.15, 1]})
+    for eng in engs:
         ks = sorted(k for k in t if k[0] == eng)
         x = [t[k]["rows"] / 1e6 for k in ks]
         y = [t[k]["sec"] for k in ks]
@@ -66,7 +68,7 @@ def scaling(rows: list[dict]) -> None:
     ax[0].set_ylim(bottom=0)
     stages = ["bronze", "silver", "gold"]
     shade = {"bronze": 1.0, "silver": 0.65, "gold": 0.35}
-    for i, eng in enumerate(("duckdb", "polars")):
+    for i, eng in enumerate(engs):
         bottom = 0.0
         for s in stages:
             v = next(r["median_seconds"] for r in rows if r["engine"] == eng and r["months"] == 12 and r["stage"] == s)
@@ -74,54 +76,61 @@ def scaling(rows: list[dict]) -> None:
             if v > 3:
                 ax[1].text(i, bottom + v / 2, f"{s} {v:.0f} s", ha="center", va="center", color="white", fontsize=8.5)
             bottom += v
-    ax[1].set_xticks([0, 1], [LABEL["duckdb"], LABEL["polars"]])
+    ax[1].set_xticks(range(len(engs)), [LABEL[e].replace(" (", "\n(") for e in engs], fontsize=8.5)
     ax[1].set_ylabel("seconds, 12 months (41.2M rows)")
     ax[1].set_title("Where the time goes at 12 months", loc="left", fontsize=10)
-    fig.tight_layout()
+    if "polars_lazy" in engs:
+        fig.text(0.01, 0.005, "Lazy Polars was run later than the other two, while other jobs were using the PC, so compare its "
+                 "seconds with care. Its memory is not affected.", fontsize=7.5, color=MUTED)
+    fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(DOCS / "scaling_curve.png")
     plt.close(fig)
 
 
 def memory(rows: list[dict], stress: dict) -> None:
-    fig, ax = plt.subplots(1, 2, figsize=(11, 4.2), gridspec_kw={"width_ratios": [1.1, 1]})
-    for eng in ("duckdb", "polars"):
-        for s, ls in (("silver", "-"), ("bronze", ":"), ("gold", "--")):
-            pts = sorted((r["months"], r["median_peak_rss_mb"] / 1000) for r in rows if r["engine"] == eng and r["stage"] == s)
-            ax[0].plot([p[0] for p in pts], [p[1] for p in pts], ls, marker="o", ms=4, color=COL[eng], lw=1.8,
-                       label=f"{LABEL[eng]} {s}")
+    fig, ax = plt.subplots(1, 2, figsize=(11.5, 4.4), gridspec_kw={"width_ratios": [1.1, 1.1]})
+    engs = [e for e in ENGS if any(r["engine"] == e for r in rows)]
+    for eng in engs:
+        pts = sorted((r["months"], r["median_peak_rss_mb"] / 1000) for r in rows if r["engine"] == eng and r["stage"] == "silver")
+        ax[0].plot([p[0] for p in pts], [p[1] for p in pts], "-", marker="o", ms=4, color=COL[eng], lw=1.8,
+                   label=f"{LABEL[eng]}, silver stage")
     ax[0].axhline(6, color="#b00020", lw=1, ls="-")
-    ax[0].text(0.6, 6.08, "6 GB limit for this PC", color="#b00020", fontsize=8.5, va="bottom")
+    ax[0].text(0.6, 6.05, "6 GB guard (first runs)", color="#b00020", fontsize=8.5, va="bottom")
+    ax[0].axhline(4, color="#b00020", lw=1, ls=":")
+    ax[0].text(0.6, 4.05, "4 GB guard (lazy runs)", color="#b00020", fontsize=8.5, va="bottom")
     ax[0].set_xticks([1, 3, 6, 12])
     ax[0].set_xlabel("months in the run (processed one partition at a time)")
     ax[0].set_ylabel("peak memory, GB (process working set)")
     ax[0].set_ylim(0, 6.8)
-    ax[0].set_title("Partitioned by month: memory stays flat", loc="left", fontsize=10)
-    ax[0].legend(frameon=False, fontsize=7.5, ncol=2, loc="center right")
+    ax[0].set_title("Partitioned by month: memory grows slowly (silver stage)", loc="left", fontsize=10)
+    ax[0].legend(frameon=False, fontsize=7.5, loc="center right")
     labels, vals, cols, hatch = [], [], [], []
-    for eng in ("duckdb", "polars"):
-        norm = next(r["max_peak_rss_mb"] for r in rows if r["engine"] == eng and r["months"] == 12 and r["stage"] == "silver")
-        labels += [f"{LABEL[eng]}\nby month"]
+    for eng in engs:
+        norm = next(r["median_peak_rss_mb"] for r in rows if r["engine"] == eng and r["months"] == 12 and r["stage"] == "silver")
+        short = {"duckdb": "DuckDB", "polars": "Polars\neager", "polars_lazy": "Polars\nlazy"}[eng]
+        labels += [f"{short}\nby month"]
         vals += [norm / 1000]
         cols += [COL[eng]]
         hatch += [""]
         s = stress.get(eng, {})
-        labels += [f"{LABEL[eng]}\n12 months at once"]
-        vals += [(s.get("peak_rss_mb") or 6000) / 1000]
+        labels += [f"{short}\n12 at once"]
+        vals += [(s.get("peak_rss_mb") or s.get("guard_mb") or 6000) / 1000]
         cols += [COL[eng]]
         hatch += ["//" if not s.get("aborted") else "xx"]
-    bars = ax[1].bar(range(4), vals, color=cols, width=0.6)
+    bars = ax[1].bar(range(len(vals)), vals, color=cols, width=0.6)
     for b, h in zip(bars, hatch):
         b.set_hatch(h)
         b.set_alpha(0.9 if not h else 0.55)
-    for i, (v, eng) in enumerate(zip(vals, ["duckdb", "duckdb", "polars", "polars"])):
+    for i, v in enumerate(vals):
+        eng = engs[i // 2]
         s = stress.get(eng, {})
         txt = f"{v:.1f} GB" if not (i % 2 and s.get("aborted")) else f"killed at\n{v:.1f} GB guard"
-        ax[1].text(i, v + 0.1, txt, ha="center", fontsize=8.5)
+        ax[1].text(i, v + 0.1, txt, ha="center", fontsize=8)
     ax[1].axhline(6, color="#b00020", lw=1)
-    ax[1].set_xticks(range(4), labels, fontsize=8.5)
+    ax[1].set_xticks(range(len(vals)), labels, fontsize=7.5)
     ax[1].set_ylim(0, 6.8)
     ax[1].set_ylabel("silver stage peak memory, GB")
-    ax[1].set_title("Same job, no partitioning", loc="left", fontsize=10)
+    ax[1].set_title("Same job, by month and as one partition", loc="left", fontsize=10)
     fig.tight_layout()
     fig.savefig(DOCS / "peak_memory.png")
     plt.close(fig)
@@ -183,7 +192,7 @@ def architecture() -> None:
     ax.text(6.0, 5.2, "rejected month stops here, others continue", fontsize=8.5, color="#d9731a", ha="left")
     ax.text(0.1, 1.25, "Both engines implement the same three stages and write the same files:", fontsize=9.5, fontweight="bold")
     box(ax, 0.1, 0.25, 2.6, 0.7, "DuckDB (primary)\nSQL, spills to disk", fc="#eaf2fa", ec=COL["duckdb"])
-    box(ax, 3.0, 0.25, 2.6, 0.7, "Polars (comparison)\nlazy frames, in memory", fc="#fdf1e6", ec=COL["polars"])
+    box(ax, 3.0, 0.25, 2.6, 0.7, "Polars (comparison)\neager and lazy versions", fc="#fdf1e6", ec=COL["polars"])
     box(ax, 6.0, 0.25, 4.7, 0.7, "Each stage is measured in its own process:\nseconds, peak memory, bytes read and written", fc="#f4f4f4", ec="#888888")
     fig.tight_layout()
     fig.savefig(DOCS / "architecture.png")
@@ -194,14 +203,20 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--bench", required=True)
     ap.add_argument("--stress", required=True)
+    ap.add_argument("--lazy-bench", help="benchmark folder of the lazy Polars engine (optional)")
+    ap.add_argument("--lazy-stress", help="stress folder of the lazy Polars engine (optional)")
     a = ap.parse_args()
     DOCS.mkdir(exist_ok=True)
     rows = load_summary(Path(a.bench))
+    if a.lazy_bench:
+        rows += load_summary(Path(a.lazy_bench))
     stress = {}
     for eng in ("duckdb", "polars"):
         p = Path(a.stress) / f"stress_{eng}.json"
         if p.exists():
             stress[eng] = json.loads(p.read_text())
+    if a.lazy_stress:
+        stress["polars_lazy"] = json.loads((Path(a.lazy_stress) / "stress_polars_lazy.json").read_text())
     scaling(rows)
     memory(rows, stress)
     dq()

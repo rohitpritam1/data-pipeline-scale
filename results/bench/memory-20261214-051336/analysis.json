@@ -1,0 +1,12 @@
+{
+  "months": 24,
+  "silver_peak_mb_min": 1623.2,
+  "silver_peak_mb_max": 2274.2,
+  "silver_peak_mb_first_year_mean": 1786.6083333333336,
+  "silver_peak_mb_second_year_mean": 2045.591666666667,
+  "corr_with_month_rows": 0.8248952172500215,
+  "mb_per_million_rows": 505.2408726320821,
+  "intercept_mb": 242.91178025871736,
+  "drift_mb_per_month_after_size": 11.439037316806589,
+  "predicted_mb_for_largest_2024_month_3.83M_rows": 2179.8895857702873
+}

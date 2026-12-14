@@ -18,7 +18,7 @@ from pipeline.validate import schema_matches, validate_gold
 
 from .conftest import make_raw
 
-ENGINES = ["duckdb", "polars"]
+ENGINES = ["duckdb", "polars", "polars_lazy"]
 
 
 def tree_hashes(root: Path) -> dict[str, str]:
@@ -101,9 +101,14 @@ def test_engines_agree(lake):
                 shutil.rmtree(layer)
         stages.run_month(eng, "2024-03", stages.STAGES)
         tables[eng] = {str(p.relative_to(C.DATA)): pq.read_table(p) for p in sorted(C.DATA.rglob("*.parquet"))}
-    assert tables["duckdb"].keys() == tables["polars"].keys()
-    for name, a in tables["duckdb"].items():
-        b = tables["polars"][name]
+    for other in ("polars", "polars_lazy"):
+        _assert_same(tables["duckdb"], tables[other])
+
+
+def _assert_same(duck: dict, other: dict) -> None:
+    assert duck.keys() == other.keys()
+    for name, a in duck.items():
+        b = other[name]
         assert [(f.name, str(f.type).replace("large_string", "string")) for f in a.schema] == \
                [(f.name, str(f.type).replace("large_string", "string")) for f in b.schema], name
         assert a.num_rows == b.num_rows, name
@@ -172,6 +177,25 @@ def test_drifted_month_is_rejected_and_good_month_still_processes(lake, engine):
     assert rep["status"] == "rejected_schema_drift" and rep["schema"]["problems"]
     stages.run_month(engine, "2024-03", stages.STAGES)       # an unaffected month is fine
     assert list(stages.part_dir(C.GOLD_DIR, "2024-03", "daily_zone_metrics").glob("*.parquet"))
+
+
+def test_engine_error_fails_the_month_not_the_backfill(lake, monkeypatch):
+    """An unexpected engine error (for example out of memory) must give exit code 2 and let other months run."""
+    from pipeline import cli
+
+    make_raw(C.RAW_DIR / "yellow_tripdata_2024-03.parquet", "2024-03", n=100)
+    make_raw(C.RAW_DIR / "yellow_tripdata_2024-04.parquet", "2024-04", n=100, seed=3)
+    real = stages.run_month
+
+    def flaky(engine, month, *a, **kw):
+        if month == "2024-03":
+            raise MemoryError("simulated out of memory")
+        return real(engine, month, *a, **kw)
+
+    monkeypatch.setattr(cli, "run_month", flaky)
+    args = cli.argparse.Namespace(months="2024-03,2024-04", stages=None, engine="duckdb", raw_dir=None, metrics_out=None)
+    assert cli.cmd_run(args) == 2
+    assert list(stages.part_dir(C.GOLD_DIR, "2024-04", "daily_zone_metrics").glob("*.parquet"))
 
 
 def test_missing_file_is_a_clear_error(lake):

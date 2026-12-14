@@ -1,0 +1,20 @@
+{
+  "started": "2026-12-14T05:02:24+0530",
+  "python": "3.11.9",
+  "threads": 4,
+  "duckdb_memory_limit": "3GB",
+  "reps": 3,
+  "sizes": [
+    12
+  ],
+  "engines": [
+    "duckdb",
+    "polars",
+    "polars_lazy"
+  ],
+  "rss_guard_mb": 4000,
+  "platform": "win32",
+  "duckdb": "2.0.1",
+  "polars": "2.2.0",
+  "cpu_logical": 8
+}
